@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>StepOut - Smart Day Planner</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            transition: background 1s ease-in-out, color 0.5s;
+            background-size: cover;
+            background-position: center;
+            min-height: 100vh;
+            position: relative;
+        }
+
+        /* Overlay for dark mode */
+        body::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0);
+            transition: background 0.6s ease-in-out;
+            z-index: -1;
+        }
+        body.dark-mode::before {
+            background: rgba(0, 0, 0, 0.45);
+        }
+
+        body.light-mode { color: #2c3e50; }
+        body.dark-mode { background-color: #1e1e1e; color: #f1f1f1; }
+
+        /* Toggle Button */
+        .theme-toggle {
+            position: fixed;
+            top: 15px;
+            right: 20px;
+            background: rgba(255,255,255,0.8);
+            color: #333;
+            border: none;
+            border-radius: 20px;
+            padding: 8px 15px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.3s;
+            z-index: 10;
+        }
+        .theme-toggle:hover { background: rgba(255,255,255,1); }
+        body.dark-mode .theme-toggle {
+            background: rgba(0,0,0,0.7); color: #f9f9f9;
+        }
+
+        /* Backgrounds */
+        .default-bg { background: linear-gradient(120deg, #dfe9f3, #ffffff); }
+        .sunny-bg { background-image: url('https://images.unsplash.com/photo-1501973801540-537f08ccae7b?auto=format&fit=crop&w=1400&q=80'); }
+        .cloudy-bg { background-image: url('https://images.unsplash.com/photo-1501630834273-4b5604d2ee31?auto=format&fit=crop&w=1400&q=80'); }
+        .rainy-bg { background-image: url('https://images.unsplash.com/photo-1501594907352-04cda38ebc29?auto=format&fit=crop&w=1400&q=80'); }
+        .hot-bg { background-image: url('https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=1400&q=80'); }
+        .cold-bg { background-image: url('https://images.unsplash.com/photo-1516914943479-89db7d9ae7a6?auto=format&fit=crop&w=1400&q=80'); }
+        .pleasant-bg { background-image: url('https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1400&q=80'); }
+
+        body.dark-mode.sunny-bg,
+        body.dark-mode.cloudy-bg,
+        body.dark-mode.rainy-bg,
+        body.dark-mode.hot-bg,
+        body.dark-mode.cold-bg,
+        body.dark-mode.pleasant-bg {
+            filter: brightness(0.6) contrast(1.1);
+        }
+
+        h1 { text-align: center; margin-top: 40px; }
+        p { text-align: center; }
+
+        .container { max-width: 1000px; margin: 20px auto; display: flex; flex-direction: column; align-items: center; }
+
+        /* Top row layout: weather + suggestions */
+        .top-row {
+            display: flex;
+            width: 100%;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .weather-card, .recommendations {
+            flex: 1;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.15);
+            background: rgba(255,255,255,0.95);
+            opacity: 0;
+            transform: translateY(20px);
+            animation: fadeIn 0.8s forwards;
+        }
+        body.dark-mode .weather-card,
+        body.dark-mode .recommendations {
+            background: rgba(0,0,0,0.65);
+            color: #fff;
+        }
+
+        @keyframes fadeIn { to { opacity: 1; transform: translateY(0); } }
+
+        /* Weather Card */
+        .weather-card img { width: 100px; height: 100px; }
+        .temperature { font-size: 32px; font-weight: bold; margin: 10px 0; }
+        .temp-cold { color: #3498db; }
+        .temp-hot { color: #e74c3c; }
+        .temp-pleasant { color: #2ecc71; }
+
+        .suggestion {
+            background: #e8f6ef; color: #2c3e50;
+            padding: 12px; border-radius: 10px; margin-top: 15px; font-weight: bold;
+        }
+        body.dark-mode .suggestion { background: #333; color: #b8ffce; }
+
+        /* Error Box */
+        .error-box {
+            background: rgba(255, 0, 0, 0.1);
+            color: #c0392b;
+            border: 1px solid #e74c3c;
+            border-radius: 8px;
+            padding: 10px 15px;
+            margin: 15px auto;
+            width: 80%;
+            text-align: center;
+            font-weight: bold;
+            box-shadow: 0 2px 8px rgba(231, 76, 60, 0.2);
+        }
+        body.dark-mode .error-box {
+            background: rgba(231, 76, 60, 0.2);
+            color: #ffb3b3;
+            border-color: #ff6b6b;
+        }
+
+        /* Search Form */
+        .search-form { display: flex; justify-content: center; margin: 25px auto 0 auto; gap: 10px; flex-wrap: wrap; }
+        .input-group {
+            display: flex; border-radius: 50px; overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1); transition: box-shadow 0.3s ease;
+        }
+        .input-group:hover { box-shadow: 0 8px 20px rgba(0,0,0,0.15); }
+        .input-group input[type=text] { padding: 12px 20px; border: none; width: 250px; font-size: 16px; outline: none; }
+        .input-group select { padding: 12px 15px; border: none; background: #f1f1f1; cursor: pointer; font-size: 16px; }
+        .input-group button { padding: 12px 20px; background: #2ecc71; color: white; border: none; cursor: pointer; font-weight: bold; transition: background 0.3s ease; }
+        .input-group button:hover { background: #27ae60; }
+
+        /* Current Location Button */
+        #currentLocationBtn {
+            padding: 12px 20px; background: #3498db; color: white; border: none;
+            border-radius: 50px; cursor: pointer; font-weight: bold; transition: background 0.3s ease;
+        }
+        #currentLocationBtn:hover { background: #2980b9; }
+
+        /* Map */
+        #map { height: 400px; width: 100%; border-radius: 10px; margin-top: 20px; }
+        .recommendations ul { list-style: none; padding: 0; }
+        .recommendations li { margin-bottom: 10px; }
+        .recommendations li a { text-decoration: none; color: #2c3e50; font-weight: bold; }
+        body.dark-mode .recommendations li a { color: #b8ffce; }
+
+        /* Recent Searches */
+        .recent-searches form { display: inline-block; margin: 2px; }
+        .recent-searches button {
+            padding: 5px 10px; border-radius: 8px; border: none;
+            background: #3498db; color: white; cursor: pointer; font-weight: bold;
+            transition: background 0.3s;
+        }
+        .recent-searches button:hover { background: #2980b9; }
+    </style>
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+</head>
+
+<body class="{{ background_class }} light-mode">
+    <button class="theme-toggle" id="themeToggle">🌙 Dark Mode</button>
+
+    <h1>🌦️ StepOut</h1>
+    <p>Plan your outing smartly — check weather & get suggestions</p>
+
+    <!-- Search Form -->
+    <form method="POST" class="search-form">
+        {% csrf_token %}
+        <div class="input-group">
+            <input type="text" name="city" placeholder="Enter your city">
+            <select name="category">
+                <option value="cafe">☕ Cafés</option>
+                <option value="restaurant">🍽️ Restaurants</option>
+                <option value="park">🌳 Parks</option>
+                <option value="museum">🏛️ Museums</option>
+                <option value="mall">🛍️ Malls</option>
+            </select>
+            <button type="submit">Check</button>
+        </div>
+        <button type="button" id="currentLocationBtn">📍 Use My Current Location</button>
+    </form>
+
+    <!-- Recent Searches -->
+    {% if recent_searches %}
+    <div class="recent-searches" style="text-align:center; margin-top:15px;">
+        <strong>Recent Searches:</strong>
+        {% for search in recent_searches %}
+            <form method="POST" style="display:inline;">
+                {% csrf_token %}
+                <input type="hidden" name="city" value="{{ search }}">
+                <button type="submit">{{ search }}</button>
+            </form>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if error_message %}
+        <div class="error-box">⚠️ {{ error_message }}</div>
+    {% endif %}
+
+    <div class="container">
+        {% if weather_data %}
+            <div class="top-row">
+                <!-- Weather Card -->
+                <div class="weather-card">
+                    <h2>{{ weather_data.city }}</h2>
+                    <img src="{{ weather_data.icon }}" alt="{{ weather_data.condition }}">
+                    <p>{{ weather_data.condition }}</p>
+                    <p class="temperature 
+                        {% if weather_data.temperature < 15 %}temp-cold{% elif weather_data.temperature > 30 %}temp-hot{% else %}temp-pleasant{% endif %}">
+                        {{ weather_data.temperature }} °C
+                    </p>
+                    <p>Local Time: {{ weather_data.time }}</p>
+                    {% if suggestion %}
+                        <div class="suggestion">{{ suggestion }}</div>
+                    {% endif %}
+                </div>
+
+                <!-- Nearby Suggestions -->
+                <div class="recommendations">
+                    <h3>Nearby Recommendations</h3>
+                    <ul>
+                        {% for place in nearby_places %}
+                            <li>
+                                <a href="https://www.google.com/maps?q={{ place.lat }},{{ place.lon }}" target="_blank">
+                                    📍 {{ place.name }}
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Map -->
+            <div id="map"></div>
+            <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+            <script>
+                var map = L.map('map').setView([{{ weather_data.latitude }}, {{ weather_data.longitude }}], 12);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 18,
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(map);
+                {% for place in nearby_places %}
+                    L.marker([{{ place.lat }}, {{ place.lon }}]).addTo(map)
+                        .bindPopup("{{ place.name }}");
+                {% endfor %}
+            </script>
+        {% endif %}
+    </div>
+
+    <!-- Dark/Light Mode & Current Location Script -->
+    <script>
+        // Dark/Light Mode
+        const toggleBtn = document.getElementById("themeToggle");
+        const body = document.body;
+        const savedTheme = localStorage.getItem("theme");
+
+        if (savedTheme === "dark") {
+            body.classList.replace("light-mode", "dark-mode");
+            toggleBtn.textContent = "🌞 Light Mode";
+        }
+
+        toggleBtn.addEventListener("click", () => {
+            const isDark = body.classList.toggle("dark-mode");
+            body.classList.toggle("light-mode", !isDark);
+            toggleBtn.textContent = isDark ? "🌞 Light Mode" : "🌙 Dark Mode";
+            localStorage.setItem("theme", isDark ? "dark" : "light");
+        });
+
+        // Current Location Button
+        const currentBtn = document.getElementById("currentLocationBtn");
+        currentBtn.addEventListener("click", () => {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition((position) => {
+                    const latInput = document.createElement("input");
+                    latInput.type = "hidden";
+                    latInput.name = "lat";
+                    latInput.value = position.coords.latitude;
+
+                    const lonInput = document.createElement("input");
+                    lonInput.type = "hidden";
+                    lonInput.name = "lon";
+                    lonInput.value = position.coords.longitude;
+
+                    const form = currentBtn.closest("form");
+                    form.appendChild(latInput);
+                    form.appendChild(lonInput);
+                    form.submit();
+                }, (error) => {
+                    alert("Could not get your location. Please allow location access.");
+                });
+            } else {
+                alert("Geolocation is not supported by your browser.");
+            }
+        });
+    </script>
+</body>
+</html>
